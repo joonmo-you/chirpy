@@ -4,7 +4,7 @@ INSERT INTO
 VALUES
   (gen_random_uuid(), NOW(), NOW(), $1, $2) RETURNING *;
 
--- name: GetUsers :many
+-- name: GetChirps :many
 SELECT
   *
 FROM
@@ -12,7 +12,7 @@ FROM
 ORDER BY
   created_at;
 
--- name: GetUser :one
+-- name: GetChirp :one
 SELECT
   *
 FROM
