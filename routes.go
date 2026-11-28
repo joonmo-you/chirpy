@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/joonmo-you/chirpy/internal/database"
+	"github.com/joonmo-you/chirpy/internal/utils"
 )
 
 func (cfg *apiConfig) registerRoutes(mux *http.ServeMux) {
@@ -53,17 +54,33 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 }
 
 func (cfg *apiConfig) registerChirpRoutes(mux *http.ServeMux) {
+	type Payload struct {
+		ID        uuid.UUID `json:"id"`
+		CreatedAt time.Time `json:"created_at"`
+		UpdatedAt time.Time `json:"updated_at"`
+		Body      string    `json:"body"`
+		UserID    uuid.UUID `json:"user_id"`
+	}
+	mux.HandleFunc("GET /api/chirps", func(w http.ResponseWriter, r *http.Request) {
+		chirps, err := cfg.db.GetUsers(r.Context())
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't retrieve chirps", err)
+			return
+		}
+		respondWithJSON(w, http.StatusOK, utils.Map(chirps, func(chirp database.Chirp) Payload {
+			return Payload{
+				ID:        chirp.ID,
+				CreatedAt: chirp.CreatedAt,
+				UpdatedAt: chirp.UpdatedAt,
+				Body:      chirp.Body,
+				UserID:    chirp.UserID,
+			}
+		}))
+	})
 	mux.HandleFunc("POST /api/chirps", func(w http.ResponseWriter, r *http.Request) {
 		type parameters struct {
 			Body   string    `json:"body"`
 			UserID uuid.UUID `json:"user_id"`
-		}
-		type Payload struct {
-			ID        uuid.UUID `json:"id"`
-			CreatedAt time.Time `json:"created_at"`
-			UpdatedAt time.Time `json:"updated_at"`
-			Body      string    `json:"body"`
-			UserID    uuid.UUID `json:"user_id"`
 		}
 		params := parameters{}
 		decoder := json.NewDecoder(r.Body)
