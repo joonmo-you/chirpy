@@ -11,3 +11,11 @@ FROM
   chirps
 ORDER BY
   created_at;
+
+-- name: GetUser :one
+SELECT
+  *
+FROM
+  chirps
+WHERE
+  id = $1;

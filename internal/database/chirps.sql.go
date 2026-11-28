@@ -36,6 +36,28 @@ func (q *Queries) CreateChirp(ctx context.Context, arg CreateChirpParams) (Chirp
 	return i, err
 }
 
+const getUser = `-- name: GetUser :one
+SELECT
+  id, created_at, updated_at, body, user_id
+FROM
+  chirps
+WHERE
+  id = $1
+`
+
+func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (Chirp, error) {
+	row := q.db.QueryRowContext(ctx, getUser, id)
+	var i Chirp
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Body,
+		&i.UserID,
+	)
+	return i, err
+}
+
 const getUsers = `-- name: GetUsers :many
 SELECT
   id, created_at, updated_at, body, user_id
