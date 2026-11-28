@@ -33,7 +33,6 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 		params := parameters{}
 		decoder := json.NewDecoder(r.Body)
 		err := decoder.Decode(&params)
-		fmt.Println(params)
 		if err != nil {
 			fmt.Println(err)
 			respondWithError(w, http.StatusBadRequest, "Couldn't decode parameters", err)
@@ -61,8 +60,9 @@ func (cfg *apiConfig) registerChirpRoutes(mux *http.ServeMux) {
 		Body      string    `json:"body"`
 		UserID    uuid.UUID `json:"user_id"`
 	}
+
 	mux.HandleFunc("GET /api/chirps", func(w http.ResponseWriter, r *http.Request) {
-		chirps, err := cfg.db.GetUsers(r.Context())
+		chirps, err := cfg.db.GetChirps(r.Context())
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Couldn't retrieve chirps", err)
 			return
@@ -77,6 +77,28 @@ func (cfg *apiConfig) registerChirpRoutes(mux *http.ServeMux) {
 			}
 		}))
 	})
+
+	mux.HandleFunc("GET /api/chirps/{chirpID}", func(w http.ResponseWriter, r *http.Request) {
+		chirpIDString := r.PathValue("chirpID")
+		chirpID, err := uuid.Parse(chirpIDString)
+		if err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid chirp ID", err)
+			return
+		}
+		chirp, err := cfg.db.GetChirp(r.Context(), chirpID)
+		if err != nil {
+			respondWithError(w, http.StatusNotFound, "Couldn't get chirp", err)
+			return
+		}
+		respondWithJSON(w, http.StatusOK, Payload{
+			ID:        chirp.ID,
+			CreatedAt: chirp.CreatedAt,
+			UpdatedAt: chirp.UpdatedAt,
+			Body:      chirp.Body,
+			UserID:    chirp.UserID,
+		})
+	})
+
 	mux.HandleFunc("POST /api/chirps", func(w http.ResponseWriter, r *http.Request) {
 		type parameters struct {
 			Body   string    `json:"body"`
