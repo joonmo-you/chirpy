@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/joonmo-you/chirpy/internal/auth"
 	"github.com/joonmo-you/chirpy/internal/database"
 	"github.com/joonmo-you/chirpy/internal/utils"
 )
@@ -22,7 +23,8 @@ func (cfg *apiConfig) registerRoutes(mux *http.ServeMux) {
 func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/users", func(w http.ResponseWriter, r *http.Request) {
 		type parameters struct {
-			Email string `json:"email"`
+			Email    string `json:"email"`
+			Password string `json:"password"`
 		}
 		type User struct {
 			ID        uuid.UUID `json:"id"`
@@ -38,7 +40,15 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 			respondWithError(w, http.StatusBadRequest, "Couldn't decode parameters", err)
 			return
 		}
-		user, err := cfg.db.CreateUser(r.Context(), params.Email)
+		hashedPassword, err := auth.HashPassword(params.Password)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't create user", err)
+			return
+		}
+		user, err := cfg.db.CreateUser(r.Context(), database.CreateUserParams{
+			Email:          params.Email,
+			HashedPassword: hashedPassword,
+		})
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Couldn't create user", err)
 			return
