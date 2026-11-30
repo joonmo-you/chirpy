@@ -21,22 +21,48 @@ func (cfg *apiConfig) registerRoutes(mux *http.ServeMux) {
 }
 
 func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/users", func(w http.ResponseWriter, r *http.Request) {
-		type parameters struct {
-			Email    string `json:"email"`
-			Password string `json:"password"`
-		}
-		type User struct {
-			ID        uuid.UUID `json:"id"`
-			CreatedAt time.Time `json:"created_at"`
-			UpdatedAt time.Time `json:"updated_at"`
-			Email     string    `json:"email"`
-		}
+	type parameters struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	type User struct {
+		ID        uuid.UUID `json:"id"`
+		CreatedAt time.Time `json:"created_at"`
+		UpdatedAt time.Time `json:"updated_at"`
+		Email     string    `json:"email"`
+	}
+
+	mux.HandleFunc("POST /api/login", func(w http.ResponseWriter, r *http.Request) {
 		params := parameters{}
 		decoder := json.NewDecoder(r.Body)
 		err := decoder.Decode(&params)
 		if err != nil {
 			fmt.Println(err)
+			respondWithError(w, http.StatusBadRequest, "Couldn't decode parameters", err)
+			return
+		}
+		user, err := cfg.db.GetUser(r.Context(), params.Email)
+		if err != nil {
+			respondWithError(w, http.StatusUnauthorized, "Incorrect email or password", err)
+			return
+		}
+		if match, err := auth.CheckPasswordHash(params.Password, user.HashedPassword); !match || (err != nil) {
+			respondWithError(w, http.StatusUnauthorized, "Incorrect email or password", err)
+			return
+		}
+		respondWithJSON(w, http.StatusOK, User{
+			ID:        user.ID,
+			CreatedAt: user.CreatedAt,
+			UpdatedAt: user.UpdatedAt,
+			Email:     user.Email,
+		})
+	})
+
+	mux.HandleFunc("POST /api/users", func(w http.ResponseWriter, r *http.Request) {
+		params := parameters{}
+		decoder := json.NewDecoder(r.Body)
+		err := decoder.Decode(&params)
+		if err != nil {
 			respondWithError(w, http.StatusBadRequest, "Couldn't decode parameters", err)
 			return
 		}
