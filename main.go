@@ -22,6 +22,7 @@ type apiConfig struct {
 	fileserverHits atomic.Int32
 	platform       string
 	db             *database.Queries
+	jwtSecret      string
 }
 
 func main() {
@@ -39,10 +40,12 @@ func main() {
 		log.Fatalf("Error opening database: %s", err)
 	}
 	dbQueries := database.New(db)
+	jwtSecret := os.Getenv("JWT_SECRET")
 	apiCfg := apiConfig{
 		fileserverHits: atomic.Int32{},
 		platform:       platform,
 		db:             dbQueries,
+		jwtSecret:      jwtSecret,
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir("")))))
