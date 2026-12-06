@@ -1,6 +1,9 @@
 package auth
 
 import (
+	"errors"
+	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alexedwards/argon2id"
@@ -39,4 +42,15 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 		return uuid.Nil, err
 	}
 	return uuid.Parse(subject)
+}
+
+func GetBearerToken(headers http.Header) (string, error) {
+	scheme, token, ok := strings.Cut(headers.Get("Authorization"), " ")
+	if !(ok || strings.EqualFold(scheme, "Bearer")) {
+		return "", errors.New("no auth header included in request")
+	}
+	if len(token) == 0 && strings.ContainsAny(token, " \t\r\n") {
+		return "", errors.New("malformed authorization header")
+	}
+	return token, nil
 }
