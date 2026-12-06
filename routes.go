@@ -149,26 +149,40 @@ func (cfg *apiConfig) registerChirpRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("POST /api/chirps", func(w http.ResponseWriter, r *http.Request) {
 		type parameters struct {
-			Body   string    `json:"body"`
-			UserID uuid.UUID `json:"user_id"`
+			Body string `json:"body"`
 		}
+
+		token, err := auth.GetBearerToken(r.Header)
+		if err != nil {
+			respondWithError(w, http.StatusUnauthorized, "Couldn't find JWT", err)
+			return
+		}
+
+		userId, err := auth.ValidateJWT(token, cfg.jwtSecret)
+		if err != nil {
+			respondWithError(w, http.StatusUnauthorized, "Couldn't validate JWT", err)
+			return
+		}
+
 		params := parameters{}
 		decoder := json.NewDecoder(r.Body)
-		err := decoder.Decode(&params)
+		err = decoder.Decode(&params)
 		if err != nil {
 			fmt.Println(err)
 			respondWithError(w, http.StatusBadRequest, "Couldn't decode parameters", err)
 			return
 		}
+
 		validatedChirp, err := validateChirp(params.Body)
 		chirp, err := cfg.db.CreateChirp(r.Context(), database.CreateChirpParams{
 			Body:   validatedChirp,
-			UserID: params.UserID,
+			UserID: userId,
 		})
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Couldn't create user", err)
 			return
 		}
+
 		respondWithJSON(w, http.StatusCreated, Payload{
 			ID:        chirp.ID,
 			CreatedAt: chirp.CreatedAt,
