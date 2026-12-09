@@ -102,7 +102,21 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 		respondWithJSON(w, http.StatusOK, Payload{Token: accessToken})
 	})
 
-	mux.HandleFunc("POST /api/reovke", func(w http.ResponseWriter, r *http.Request) {})
+	mux.HandleFunc("POST /api/revoke", func(w http.ResponseWriter, r *http.Request) {
+		token, err := auth.GetBearerToken(r.Header)
+		if err != nil {
+			respondWithError(w, http.StatusBadRequest, "Couldn't find token", err)
+			return
+		}
+
+		err = cfg.db.RevokeRefreshToken(r.Context(), token)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't revoke session", err)
+			return
+		}
+
+		respondWithJSON(w, http.StatusNoContent, nil)
+	})
 
 	mux.HandleFunc("POST /api/users", func(w http.ResponseWriter, r *http.Request) {
 		params := parameters{}
