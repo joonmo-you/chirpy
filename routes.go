@@ -21,9 +21,8 @@ func (cfg *apiConfig) registerRoutes(mux *http.ServeMux) {
 
 func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 	type parameters struct {
-		Email            string `json:"email"`
-		Password         string `json:"password"`
-		ExpiresInSeconds int    `json:"expires_in_seconds"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
 	}
 	type User struct {
 		ID           uuid.UUID `json:"id"`
