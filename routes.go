@@ -1,7 +1,6 @@
 package main
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -52,7 +51,7 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 			respondWithError(w, http.StatusUnauthorized, "Incorrect email or password", err)
 			return
 		}
-		accessToken, err := auth.MakeJWT(user.ID, cfg.jwtSecret)
+		accessToken, err := auth.MakeJWT(user.ID, cfg.jwtSecret, time.Hour)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Couldn't create access JWT", err)
 			return
@@ -62,7 +61,6 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 			Token:     refreshToken,
 			UserID:    user.ID,
 			ExpiresAt: time.Now().UTC().Add(time.Duration(time.Hour * 24 * 60)),
-			RevokedAt: sql.NullTime{},
 		})
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Couldn't save refresh token", err)
@@ -77,6 +75,41 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 			RefreshToken: refreshToken,
 		})
 	})
+
+	mux.HandleFunc("POST /api/refresh", func(w http.ResponseWriter, r *http.Request) {
+		type Payload struct {
+			Token string `json:"token`
+		}
+		token, err := auth.GetBearerToken(r.Header)
+		if err != nil {
+			respondWithError(w, http.StatusBadRequest, "Couldn't get refresh token in request", err)
+		}
+
+		refreshToken, err := cfg.db.GetRefreshToken(r.Context(), token)
+		if err != nil {
+			respondWithError(w, http.StatusUnauthorized, "Couldn't get refresh token", err)
+		}
+		if time.Now().UTC().After(refreshToken.ExpiresAt) ||
+			time.Now().UTC().After(refreshToken.RevokedAt.Time) {
+			respondWithError(w, http.StatusUnauthorized, "Unavailable refresh token", err)
+		}
+
+		user, err := cfg.db.GetUserFromRefreshToken(r.Context(), refreshToken.Token)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't get user", err)
+			return
+		}
+
+		accessToken, err := auth.MakeJWT(user.ID, cfg.jwtSecret)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't create access JWT", err)
+			return
+		}
+
+		respondWithJSON(w, http.StatusOK, Payload{Token: accessToken})
+	})
+
+	mux.HandleFunc("POST /api/reovke", func(w http.ResponseWriter, r *http.Request) {})
 
 	mux.HandleFunc("POST /api/users", func(w http.ResponseWriter, r *http.Request) {
 		params := parameters{}
