@@ -78,29 +78,22 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("POST /api/refresh", func(w http.ResponseWriter, r *http.Request) {
 		type Payload struct {
-			Token string `json:"token`
-		}
-		token, err := auth.GetBearerToken(r.Header)
-		if err != nil {
-			respondWithError(w, http.StatusBadRequest, "Couldn't get refresh token in request", err)
+			Token string `json:"token"`
 		}
 
-		refreshToken, err := cfg.db.GetRefreshToken(r.Context(), token)
+		refreshToken, err := auth.GetBearerToken(r.Header)
 		if err != nil {
-			respondWithError(w, http.StatusUnauthorized, "Couldn't get refresh token", err)
-		}
-		if time.Now().UTC().After(refreshToken.ExpiresAt) ||
-			time.Now().UTC().After(refreshToken.RevokedAt.Time) {
-			respondWithError(w, http.StatusUnauthorized, "Unavailable refresh token", err)
-		}
-
-		user, err := cfg.db.GetUserFromRefreshToken(r.Context(), refreshToken.Token)
-		if err != nil {
-			respondWithError(w, http.StatusInternalServerError, "Couldn't get user", err)
+			respondWithError(w, http.StatusBadRequest, "Couldn't find token", err)
 			return
 		}
 
-		accessToken, err := auth.MakeJWT(user.ID, cfg.jwtSecret)
+		user, err := cfg.db.GetUserFromRefreshToken(r.Context(), refreshToken)
+		if err != nil {
+			respondWithError(w, http.StatusUnauthorized, "Couldn't get user for refresh token", err)
+			return
+		}
+
+		accessToken, err := auth.MakeJWT(user.ID, cfg.jwtSecret, time.Hour)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Couldn't create access JWT", err)
 			return
