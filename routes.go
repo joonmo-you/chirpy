@@ -58,12 +58,16 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 			return
 		}
 		refreshToken := auth.MakeRefreshToken()
-		cfg.db.CreateRefreshToken(r.Context(), database.CreateRefreshTokenParams{
+		_, err = cfg.db.CreateRefreshToken(r.Context(), database.CreateRefreshTokenParams{
 			Token:     refreshToken,
 			UserID:    user.ID,
 			ExpiresAt: time.Now().UTC().Add(time.Duration(time.Hour * 24 * 60)),
 			RevokedAt: sql.NullTime{},
 		})
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't save refresh token", err)
+			return
+		}
 		respondWithJSON(w, http.StatusOK, User{
 			ID:           user.ID,
 			CreatedAt:    user.CreatedAt,
