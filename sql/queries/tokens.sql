@@ -8,10 +8,12 @@ INSERT INTO
     expires_at
   )
 VALUES
-  (
-    $1,
-    NOW(),
-    NOW(),
-    $2,
-    $3
-  ) RETURNING *;
+  ($1, NOW(), NOW(), $2, $3) RETURNING *;
+
+-- name: GetRefreshToken :one
+SELECT
+  *
+FROM
+  refresh_tokens
+WHERE
+  token = $1;
