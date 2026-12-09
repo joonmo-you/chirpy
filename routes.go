@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,11 +28,12 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 		ExpiresInSeconds int    `json:"expires_in_seconds"`
 	}
 	type User struct {
-		ID        uuid.UUID `json:"id"`
-		CreatedAt time.Time `json:"created_at"`
-		UpdatedAt time.Time `json:"updated_at"`
-		Email     string    `json:"email"`
-		Token     string    `json:"token"`
+		ID           uuid.UUID `json:"id"`
+		CreatedAt    time.Time `json:"created_at"`
+		UpdatedAt    time.Time `json:"updated_at"`
+		Email        string    `json:"email"`
+		Token        string    `json:"token"`
+		RefreshToken string    `json:"refresh_token"`
 	}
 
 	mux.HandleFunc("POST /api/login", func(w http.ResponseWriter, r *http.Request) {
@@ -52,21 +54,25 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 			respondWithError(w, http.StatusUnauthorized, "Incorrect email or password", err)
 			return
 		}
-		expirationTime := time.Hour
-		if params.ExpiresInSeconds > 0 && params.ExpiresInSeconds < 3600 {
-			expirationTime = time.Duration(params.ExpiresInSeconds) * time.Second
-		}
-		accessToken, err := auth.MakeJWT(user.ID, cfg.jwtSecret, expirationTime)
+		accessToken, err := auth.MakeJWT(user.ID, cfg.jwtSecret)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Couldn't create access JWT", err)
 			return
 		}
+		refreshToken := auth.MakeRefreshToken()
+		cfg.db.CreateRefreshToken(r.Context(), database.CreateRefreshTokenParams{
+			Token:     refreshToken,
+			UserID:    user.ID,
+			ExpiresAt: time.Now().UTC().Add(time.Duration(time.Hour * 24 * 60)),
+			RevokedAt: sql.NullTime{},
+		})
 		respondWithJSON(w, http.StatusOK, User{
-			ID:        user.ID,
-			CreatedAt: user.CreatedAt,
-			UpdatedAt: user.UpdatedAt,
-			Email:     user.Email,
-			Token:     accessToken,
+			ID:           user.ID,
+			CreatedAt:    user.CreatedAt,
+			UpdatedAt:    user.UpdatedAt,
+			Email:        user.Email,
+			Token:        accessToken,
+			RefreshToken: refreshToken,
 		})
 	})
 
