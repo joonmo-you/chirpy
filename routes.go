@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -41,7 +40,6 @@ func (cfg *apiConfig) registerUserRoutes(mux *http.ServeMux) {
 		decoder := json.NewDecoder(r.Body)
 		err := decoder.Decode(&params)
 		if err != nil {
-			fmt.Println(err)
 			respondWithError(w, http.StatusBadRequest, "Couldn't decode parameters", err)
 			return
 		}
@@ -174,7 +172,6 @@ func (cfg *apiConfig) registerChirpRoutes(mux *http.ServeMux) {
 		decoder := json.NewDecoder(r.Body)
 		err = decoder.Decode(&params)
 		if err != nil {
-			fmt.Println(err)
 			respondWithError(w, http.StatusBadRequest, "Couldn't decode parameters", err)
 			return
 		}
